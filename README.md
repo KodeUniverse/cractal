@@ -1,14 +1,6 @@
-<pre>
-                     _        _
-  ___ _ __ __ _  ___| |_ __ _| |
- / __| '__/ _` |/ __| __/ _` | |
-| (__| | | (_| | (__| || (_| | |
- \___|_|  \__,_|\___|\__\__,_|_|
+# cractal
 
 A simple fractal visualizer written in plain C that runs on the GPU with fragment shaders.
-
-</pre>
-
 
 ![julia set](./screenshots/julia-set.png)
 
