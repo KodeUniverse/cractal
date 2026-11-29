@@ -150,8 +150,7 @@ void show_prompt() {
         "Render Options:\n"
         "  -s --size\tSpecify output window size, e.g. --size 1920x1080\n"
         "  -t --theme\tSpecify color theme to use. Run `cractal list themes` "
-        "to "
-        "see choices\n"
+        "to see choices\n"
         "  -i --max-iter\tSpecify max iterations to run the fractal function\n"
         "Fractal Options:\n"
         "  -c --julia-c\tJulia constant as re,im, e.g. --julia-c -0.8,0.156\n";
