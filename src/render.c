@@ -1,4 +1,5 @@
 #include "render.h"
+#include "colors.h"
 #include "fractal.h"
 #include "raylib.h"
 #include <math.h>
@@ -101,9 +102,8 @@ static void run_fractal_window(FractalShader *fractal, BaseFractalParam *view) {
             // Live low-iteration preview while interacting. Never more
             // iterations than the final render.
             BaseFractalParam preview = *view;
-            preview.max_iter = view->max_iter < PREVIEW_ITER
-                                   ? view->max_iter
-                                   : PREVIEW_ITER;
+            preview.max_iter =
+                view->max_iter < PREVIEW_ITER ? view->max_iter : PREVIEW_ITER;
             update_fractal_shader(fractal, &preview);
             draw_fullscreen_quad(fractal, screen_width, screen_height);
         }
@@ -113,7 +113,8 @@ static void run_fractal_window(FractalShader *fractal, BaseFractalParam *view) {
     UnloadRenderTexture(full_render);
 }
 
-int render_julia(int w, int h, int max_iter, double complex c) {
+int render_julia(int w, int h, int max_iter, double complex c,
+                 JuliaColorTheme theme) {
     JuliaFractalParams julia = {.base =
                                     {
                                         .width = w,
@@ -124,7 +125,8 @@ int render_julia(int w, int h, int max_iter, double complex c) {
                                         .im_max = 1,
                                         .max_iter = max_iter,
                                     },
-                                .c = c};
+                                .c = c,
+                                .theme = theme};
 
     InitWindow(w, h, "Cractal - Julia");
     SetTargetFPS(60);
@@ -143,16 +145,18 @@ int render_julia(int w, int h, int max_iter, double complex c) {
     return 0;
 }
 
-int render_mandelbrot(int w, int h, int max_iter) {
-    MandelbrotFractalParams mandelbrot = {.base = {
-                                              .width = w,
-                                              .height = h,
-                                              .re_min = -2,
-                                              .re_max = 2,
-                                              .im_min = -1,
-                                              .im_max = 1,
-                                              .max_iter = max_iter,
-                                          }};
+int render_mandelbrot(int w, int h, int max_iter, MandelbrotColorTheme theme) {
+    MandelbrotFractalParams mandelbrot = {.base =
+                                              {
+                                                  .width = w,
+                                                  .height = h,
+                                                  .re_min = -2,
+                                                  .re_max = 2,
+                                                  .im_min = -1,
+                                                  .im_max = 1,
+                                                  .max_iter = max_iter,
+                                              },
+                                          .theme = theme};
 
     InitWindow(w, h, "Cractal - Mandelbrot");
     SetTargetFPS(60);

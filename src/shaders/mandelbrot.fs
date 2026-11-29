@@ -6,6 +6,7 @@ out vec4 final_color;
 uniform int max_iter;
 uniform vec2 screen_dims;
 uniform vec4 actual_plane_bounds;
+uniform int color_theme;
 
 // Escape radius 256 (radius^2 = 65536). A large radius makes the smooth
 // iteration formula below accurate.
@@ -25,6 +26,7 @@ vec2 complex_add(vec2 a, vec2 b) {
 }  
 
 // Returns a smooth escape count, or -1.0 if z never escaped.
+// nu is roughly the iterations to escape, made smooth.
 float mandelbrot(vec2 c) {
     vec2 z = vec2(0.0, 0.0);
     for (int i = 0; i < max_iter; i++) {
@@ -64,15 +66,24 @@ vec3 scheme_navy_orange(float nu) {
     return mix(start, end, t);
 }
 
-#define COLOR_SCHEME scheme_navy_orange 
-
-vec4 get_color_result(float nu) {
-
+vec4 get_color_result(float nu, int color_theme) {
+    vec3 color;
+    switch(color_theme) {
+        case 0:
+            color = scheme_navy_orange(nu);
+            break;
+        case 1:
+            color = scheme_rainbow(nu);
+            break;
+        default:
+            color = scheme_rainbow(nu);
+            break;
+    }
     // within set
     if (nu < 0.0)
         return vec4(0.0, 0.0, 0.0, 1.0);
 
-    return vec4(COLOR_SCHEME(nu), 1.0);
+    return vec4(color, 1.0);
 }
 
 void main() {    
@@ -87,5 +98,5 @@ void main() {
 
     vec2 c = vec2(real_bounds.x + pixel.x * re_step, imag_bounds.y - pixel.y * im_step);
     
-    final_color = get_color_result(mandelbrot(c));
+    final_color = get_color_result(mandelbrot(c), color_theme);
 }

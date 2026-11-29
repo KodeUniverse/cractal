@@ -7,6 +7,7 @@ uniform int max_iter;
 uniform vec2 screen_dims;
 uniform vec4 actual_plane_bounds;
 uniform vec2 julia_c;
+uniform int color_theme;
 
 // Escape radius 256 (radius^2 = 65536). A large radius makes the smooth
 // iteration formula below accurate.
@@ -64,15 +65,25 @@ vec3 scheme_navy_orange(float nu) {
     return mix(start, end, t);
 }
 
-#define COLOR_SCHEME scheme_rainbow
-
-vec4 get_color_result(float nu) {
+vec4 get_color_result(float nu, int color_theme) {
+    vec3 color;
+    switch (color_theme) {
+        case 0:
+            color = scheme_rainbow(nu);
+            break;
+        case 1:
+            color = scheme_navy_orange(nu);
+            break;
+        default:
+            color = scheme_rainbow(nu);
+            break;
+    }
 
     // within set
     if (nu < 0.0)
         return vec4(0.0, 0.0, 0.0, 1.0);
 
-    return vec4(COLOR_SCHEME(nu), 1.0);
+    return vec4(color, 1.0);
 }
 
 void main() {    
@@ -88,5 +99,5 @@ void main() {
     // Julia: the pixel is the starting z, and c is the constant from the uniform
     vec2 z = vec2(real_bounds.x + pixel.x * re_step, imag_bounds.y - pixel.y * im_step);
     
-    final_color = get_color_result(julia(z, julia_c));
+    final_color = get_color_result(julia(z, julia_c), color_theme);
 }

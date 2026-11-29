@@ -7,10 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "colors.h"
 #include "render.h"
 
 #define MAX_DIM 15360
 #define DEFAULT_JULIA_C (-0.8 + 0.156 * I)
+#define PER_FRACTAL_THEME_CT_MAX 10
 
 typedef struct {
     bool help;
@@ -25,9 +27,10 @@ typedef struct {
 typedef struct {
     WindowSize size;
     int max_iter;
+    int color_theme;
 } RenderFlags;
 
-// Fractal parameters only. Flags (like "was -c given?") do not belong here.
+// Fractal parameters only.
 // Defaults are set in main() before parsing.
 typedef struct {
     double complex julia_c;
@@ -63,13 +66,14 @@ typedef struct {
 
 // Adapters: unpack CLI structs into the plain values render.h expects.
 static int render_mandelbrot_cmd(const RenderFlags *r, const FractalArgs *f) {
-    (void)f; // Mandelbrot has no parameters yet
-    return render_mandelbrot(r->size.width, r->size.height, r->max_iter);
+    (void)f; // Mandelbrot has no fractal args
+    return render_mandelbrot(r->size.width, r->size.height, r->max_iter,
+                             r->color_theme);
 }
 
 static int render_julia_cmd(const RenderFlags *r, const FractalArgs *f) {
-    return render_julia(r->size.width, r->size.height, r->max_iter,
-                        f->julia_c);
+    return render_julia(r->size.width, r->size.height, r->max_iter, f->julia_c,
+                        r->color_theme);
 }
 
 static const FractalInfo FRACTALS[] = {
@@ -85,6 +89,25 @@ static const FractalInfo *find_fractal(const char *name) {
     }
     return NULL;
 }
+
+typedef struct {
+    const char *fractal_name;
+    const char *theme_name;
+    int value; // enum value, per-fractal such as MANDEL_RAINBOW, etc.
+} ThemeOption;
+
+#define THEME_CT (sizeof THEME_NAMES) / (sizeof THEME_NAMES[0])
+static const ThemeOption THEME_NAMES[] = {
+    {.fractal_name = "mandelbrot",
+     .theme_name = "rainbow",
+     .value = MANDEL_RAINBOW},
+    {.fractal_name = "mandelbrot",
+     .theme_name = "mono_navy_orange",
+     .value = MANDEL_MONO_NAVY_ORANGE},
+    {.fractal_name = "julia",
+     .theme_name = "mono_navy_orange",
+     .value = JULIA_MONO_NAVY_ORANGE},
+    {.fractal_name = "julia", .theme_name = "rainbow", .value = JULIA_RAINBOW}};
 
 // Prints the registered names separated by ", " (no newline).
 static void print_fractal_names(FILE *out) {
@@ -125,8 +148,10 @@ void show_prompt() {
         "  -h --help\tDisplay help info\n"
         "  -v --verbose\tNon-truncated output for commands that write stdout\n"
         "Render Options:\n"
-        "  -s --size\tSpecify output window size, e.g. --size "
-        "1920x1080\n"
+        "  -s --size\tSpecify output window size, e.g. --size 1920x1080\n"
+        "  -t --theme\tSpecify color theme to use. Run `cractal list themes` "
+        "to "
+        "see choices\n"
         "  -i --max-iter\tSpecify max iterations to run the fractal function\n"
         "Fractal Options:\n"
         "  -c --julia-c\tJulia constant as re,im, e.g. --julia-c -0.8,0.156\n";
@@ -184,6 +209,28 @@ static bool positive_int_arg_convert(const char *arg, int *out) {
     return true;
 }
 
+static bool theme_arg_parse(const char *theme_name_arg, Args *args) {
+    // parses the given theme arg value and sets the appropriate theme enum
+    // variant for the fractal being rendered.
+
+    const char *fractal_name = args->fractal->name;
+
+    for (size_t i = 0; i < THEME_CT; i++) {
+        const char *fractal, *theme;
+        int value;
+        fractal = THEME_NAMES[i].fractal_name;
+        theme = THEME_NAMES[i].theme_name;
+        value = THEME_NAMES[i].value;
+
+        if (strcmp(fractal_name, fractal) == 0 &&
+            strcmp(theme_name_arg, theme) == 0) {
+            args->render.color_theme = value;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Returns false on a bad command, subject, fractal, or flag, after printing an
 // error to stderr. Help (-h) is recorded in args->basic.help and wins over a
 // missing subject, so `render -h` still shows help.
@@ -212,6 +259,38 @@ static bool parse_args(int argc, char **argv, Args *args) {
     if (argc >= 3 && argv[2][0] != '-') {
         target = argv[2];
         i = 3;
+    }
+
+    if (args->cmd == CMD_LIST) {
+        if (target == NULL) {
+            fprintf(stderr, "error: list needs a subject: fractal or theme\n");
+            return false;
+        }
+        if (strcmp(target, "fractal") == 0)
+            args->subject = SUBJECT_FRACTAL;
+        else if (strcmp(target, "theme") == 0)
+            args->subject = SUBJECT_THEME;
+        else {
+            fprintf(stderr,
+                    "error: unknown list subject '%s' (expected fractal or "
+                    "theme)\n",
+                    target);
+            return false;
+        }
+    } else {
+        if (target == NULL) {
+            fprintf(stderr, "error: render needs a fractal. Available: ");
+            print_fractal_names(stderr);
+            fprintf(stderr, "\n");
+            return false;
+        }
+        args->fractal = find_fractal(target);
+        if (args->fractal == NULL) {
+            fprintf(stderr, "error: unknown fractal '%s'. Available: ", target);
+            print_fractal_names(stderr);
+            fprintf(stderr, "\n");
+            return false;
+        }
     }
 
     for (; i < argc; i++) {
@@ -261,6 +340,17 @@ static bool parse_args(int argc, char **argv, Args *args) {
                         value);
                 return false;
             }
+        } else if (strcmp(arg, "-t") == 0 || strcmp(arg, "--theme") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "error: %s needs a value, e.g. rainbow", arg);
+                return false;
+            }
+            char *theme_arg = argv[++i];
+            if (!theme_arg_parse(theme_arg, args)) {
+                fprintf(stderr, "error: `%s` theme not found for fractal %s\n",
+                        theme_arg, args->fractal->name);
+                return false;
+            }
         } else {
             fprintf(stderr, "error: unknown option '%s' (see cractal --help)\n",
                     arg);
@@ -271,37 +361,6 @@ static bool parse_args(int argc, char **argv, Args *args) {
     if (args->basic.help)
         return true;
 
-    if (args->cmd == CMD_LIST) {
-        if (target == NULL) {
-            fprintf(stderr, "error: list needs a subject: fractal or theme\n");
-            return false;
-        }
-        if (strcmp(target, "fractal") == 0)
-            args->subject = SUBJECT_FRACTAL;
-        else if (strcmp(target, "theme") == 0)
-            args->subject = SUBJECT_THEME;
-        else {
-            fprintf(stderr,
-                    "error: unknown list subject '%s' (expected fractal or "
-                    "theme)\n",
-                    target);
-            return false;
-        }
-    } else {
-        if (target == NULL) {
-            fprintf(stderr, "error: render needs a fractal. Available: ");
-            print_fractal_names(stderr);
-            fprintf(stderr, "\n");
-            return false;
-        }
-        args->fractal = find_fractal(target);
-        if (args->fractal == NULL) {
-            fprintf(stderr, "error: unknown fractal '%s'. Available: ", target);
-            print_fractal_names(stderr);
-            fprintf(stderr, "\n");
-            return false;
-        }
-    }
     return true;
 }
 
@@ -326,7 +385,8 @@ int main(int argc, char **argv) {
 
     BasicFlags basic = {false, false};
     RenderFlags render = {.size = {.width = 1920, .height = 1080},
-                          .max_iter = 20000};
+                          .max_iter = 20000,
+                          .color_theme = 0};
     FractalArgs fractal_args = {.julia_c = DEFAULT_JULIA_C};
     Args args = {.cmd = CMD_NONE,
                  .subject = SUBJECT_NONE,
