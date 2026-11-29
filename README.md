@@ -1,10 +1,10 @@
-```
+<pre>
                      _        _
   ___ _ __ __ _  ___| |_ __ _| |
  / __| '__/ _` |/ __| __/ _` | |
 | (__| | | (_| | (__| || (_| | |
  \___|_|  \__,_|\___|\__\__,_|_|
-```
+</pre>
 
 A simple fractal visualizer written in plain C that runs on the GPU with fragment shaders.
 
