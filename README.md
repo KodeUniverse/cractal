@@ -2,7 +2,10 @@
 
 A simple fractal visualizer written in plain C that runs on the GPU with fragment shaders.
 
-![julia set](./screenshots/julia-set.png)
+<p align="center">
+  <img src="./screenshots/julia-set.png" alt="Julia set" width="48%">
+  <img src="./screenshots/mandelbrot-set.png" alt="Mandelbrot set" width="48%">
+</p>
 
 ## Features
 * Smooth pan and zoom with infinite detail up to 32-bit floating point size limit
